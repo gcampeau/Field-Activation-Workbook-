@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>On-Device AI · Field Activation Workbook</title>
+<style>
+  :root{
+    --ink:#0B0B0F; --card:#16171C; --card2:#1E2027; --line:#2A2C34;
+    --white:#FFFFFF; --grey:#9BA0A6; --blue:#0A84FF; --green:#30D158;
+    --purple:#BF5AF2; --orange:#FF9F0A; --red:#FF453A; --radius:16px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--ink); color:var(--white);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;
+    line-height:1.55; -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:880px; margin:0 auto; padding:0 24px 160px;}
+
+  /* PROGRESS NAV */
+  nav.pager{position:sticky; top:0; z-index:20; background:rgba(11,11,15,0.86);
+    backdrop-filter:saturate(180%) blur(20px); border-bottom:1px solid var(--line);
+    display:flex; gap:6px; overflow-x:auto; padding:12px 18px; white-space:nowrap;}
+  nav.pager button{color:var(--grey); background:transparent; border:0; font-size:12.5px; font-weight:700;
+    padding:8px 13px; border-radius:999px; cursor:pointer; transition:.15s; flex:0 0 auto; font-family:inherit;}
+  nav.pager button:hover{color:var(--white); background:var(--card2);}
+  nav.pager button.active{color:var(--white); background:var(--blue);}
+  nav.pager button.done::before{content:"✓ "; color:var(--green);}
+  nav.pager button.active.done::before{color:#fff;}
+
+  /* PAGES */
+  .page{display:none; animation:fade .35s ease;}
+  .page.active{display:block;}
+  @keyframes fade{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+
+  header.top{padding:48px 0 8px;}
+  .kick{color:var(--blue); font-weight:800; letter-spacing:.13em; font-size:12px; text-transform:uppercase;}
+  h1{font-size:38px; line-height:1.12; margin:12px 0 6px; font-weight:800; letter-spacing:-.02em;}
+  .sub{color:var(--grey); font-size:17px; margin:0;}
+  .due{display:inline-block; font-size:12px; color:var(--grey); border:1px solid var(--line); padding:4px 12px; border-radius:999px; font-weight:700; margin-top:14px;}
+
+  .srcbtn{display:inline-flex; align-items:center; gap:8px; margin-top:16px; background:var(--card2); color:var(--blue);
+    border:1px solid var(--line); border-radius:10px; padding:11px 16px; text-decoration:none; font-weight:700; font-size:14px; transition:.15s;}
+  .srcbtn:hover{border-color:var(--blue); background:#1a2330;}
+  .srcbtn::before{content:"📖";}
+
+  .assign{background:linear-gradient(135deg, rgba(10,132,255,.13), rgba(48,209,88,.07));
+    border:1px solid var(--line); border-radius:var(--radius); padding:20px 22px; margin:22px 0;}
+  .assign .lbl{font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--blue); margin-bottom:8px;}
+  .assign p{margin:0; color:#E4E6EA; font-size:15.5px;}
+  .assign p+p{margin-top:8px;}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px; margin:16px 0;}
+  .card.b{border-left:4px solid var(--blue);} .card.g{border-left:4px solid var(--green);}
+  .card.p{border-left:4px solid var(--purple);} .card.o{border-left:4px solid var(--orange);}
+  .label{font-size:12px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--grey); margin-bottom:12px;}
+  .label.blue{color:var(--blue);} .label.green{color:var(--green);} .label.purple{color:var(--purple);} .label.orange{color:var(--orange);}
+
+  ul.q{margin:0; padding-left:20px;} ul.q li{margin:11px 0; color:#E4E6EA;}
+  ul.q li b{color:#fff;}
+  .neo{background:var(--card2); border-radius:10px; padding:12px 15px; margin:9px 0; font-size:14.5px; color:#E4E6EA; border:1px dashed var(--line);}
+  .neo::before{content:"⌨︎ "; color:var(--green);}
+
+  label.field-l{display:block; font-weight:700; margin:18px 0 8px; font-size:15px;}
+  label.field-l .hint{display:block; font-weight:400; color:var(--grey); font-size:13px; margin-top:3px;}
+  textarea, input[type=text]{width:100%; background:var(--ink); color:var(--white); border:1px solid var(--line);
+    border-radius:10px; padding:12px 14px; font-size:15px; font-family:inherit; resize:vertical;}
+  textarea:focus, input:focus{outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(10,132,255,.25);}
+  textarea{min-height:84px;}
+
+  table{width:100%; border-collapse:collapse; margin:14px 0; font-size:14px;}
+  th,td{text-align:left; padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{color:var(--grey); font-size:12px; text-transform:uppercase; letter-spacing:.05em;}
+  .yes{color:var(--green); font-weight:700;} .no{color:var(--red); font-weight:700;}
+
+  .step{display:flex; gap:15px; margin:13px 0;}
+  .step .n{flex:0 0 32px; height:32px; border-radius:999px; background:var(--green); color:var(--ink); font-weight:800; display:flex; align-items:center; justify-content:center; font-size:15px;}
+  .step .b{flex:1; padding-top:3px;} .step .b b{color:var(--white);} .step .b span{color:var(--grey);}
+
+  .pill{display:inline-block; font-size:11px; font-weight:800; letter-spacing:.07em; text-transform:uppercase; padding:4px 10px; border-radius:999px;}
+  .pill.assessed{background:rgba(255,159,10,.16); color:var(--orange); border:1px solid rgba(255,159,10,.4);}
+  .warn{color:var(--orange); font-weight:600; font-size:14px; margin-top:10px;}
+  .callout{background:linear-gradient(135deg, rgba(191,90,242,.14), rgba(10,132,255,.10)); border:1px solid var(--line); border-radius:var(--radius); padding:22px; margin:18px 0;}
+  hr{border:0; border-top:1px solid var(--line); margin:34px 0;}
+  .miniref{font-size:13px; color:var(--grey);} .miniref a{color:var(--blue); text-decoration:none;}
+
+  /* PREV / NEXT */
+  .pagenav{display:flex; justify-content:space-between; align-items:center; margin-top:40px; gap:12px;}
+  .pagenav button{background:var(--card2); color:var(--white); border:1px solid var(--line); border-radius:10px;
+    padding:12px 20px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; transition:.15s;}
+  .pagenav button:hover:not(:disabled){border-color:var(--blue);}
+  .pagenav button:disabled{opacity:.35; cursor:default;}
+  .pagenav button.next{background:var(--blue); border-color:var(--blue);}
+  .pagenav button.pageexport{margin-left:auto; margin-right:10px; background:transparent; border:1px solid var(--green); color:var(--green);}
+  .pagenav button.pageexport:hover{background:rgba(48,209,88,.12); border-color:var(--green);}
+
+  /* EXPORT BAR */
+  .exportbar{position:fixed; bottom:0; left:0; right:0; z-index:30; background:rgba(11,11,15,0.92);
+    backdrop-filter:blur(20px); border-top:1px solid var(--line); display:flex; align-items:center; gap:14px; padding:13px 24px; justify-content:center;}
+  .exportbar .status{color:var(--grey); font-size:13px;}
+  button.btn{background:var(--blue); color:#fff; border:0; border-radius:999px; padding:11px 20px; font-size:14.5px; font-weight:700; cursor:pointer; transition:.2s; font-family:inherit;}
+  button.btn:hover{filter:brightness(1.1);}
+  button.btn.ghost{background:transparent; border:1px solid var(--line); color:var(--grey);}
+  button.btn.ghost:hover{color:var(--white); border-color:var(--grey);}
+</style>
+</head>
+<body>
+
+<nav class="pager" id="pager"></nav>
+
+<div class="wrap">
+
+<!-- ============ PAGE 0 · HOW TO USE ============ -->
+<section class="page active" data-title="Start Here">
+  <header class="top">
+    <div class="kick">K-12 California · Education Channel · FY27</div>
+    <h1>On-Device AI<br>Field Activation Workbook</h1>
+    <p class="sub">One page per required reading. You own the content — this workbook makes you <em>do</em> something with it. Your answers save automatically on this Mac.</p>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">The goal</div>
+    <p>Learn the technology <b>cold</b>, then translate it into a story a non-technical district leader — a superintendent, board member, CFO, or curriculum director — can understand and trust. Every page has a source link, a clear assignment, deeper questions to pull the key points out of the reading, "Ask your Mac" prompts, and fields where <b>you</b> do the translating.</p>
+  </div>
+
+  <div class="card">
+    <div class="label">How each article page works</div>
+    <div class="step"><div class="n">1</div><div class="b"><b>Read the source first.</b> <span>The link is at the top of every page. This workbook is not a substitute for the article.</span></div></div>
+    <div class="step"><div class="n">2</div><div class="b"><b>Answer the extraction questions.</b> <span>They walk you from "what does it say" → "why does a district care" → "how do I say it." If you can't answer them, re-read.</span></div></div>
+    <div class="step"><div class="n">3</div><div class="b"><b>Run the "Ask your Mac" prompts.</b> <span>Use your preferred AI tool to engage in a meaningful discussion that deepens your understanding — the same way we want students using AI to accelerate learning.</span></div></div>
+    <div class="step"><div class="n">4</div><div class="b"><b>Fill the translation fields.</b> <span>This is the actual skill being built: turning tech into district language — cost, privacy, equity, AI literacy, career readiness.</span></div></div>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">The deal — no spoon-feeding</div>
+    <p style="margin:0;color:#E4E6EA">I'm deliberately <b>not</b> summarizing the articles for you. That's your job, and it's the reason your customer story will sound authentic instead of borrowed. When you finish all pages, hit <b>Export</b> (bottom bar) — your responses become the raw material you'll feed into Enchanté to build your Keynote against a story arc (final page).</p>
+  </div>
+
+  <div class="callout">
+    <div class="label purple" style="margin-bottom:6px">Your north star — the one message everything ladders up to</div>
+    <p style="margin:0 0 14px;font-size:16.5px;line-height:1.5">Every Mac is already <b>built for AI</b>. That shows up as <b style="color:var(--blue)">Apple Intelligence</b>. It's private, equitable, fast, and cost-predictable because it runs <b style="color:var(--green)">on-device</b>. When it needs more power, <b style="color:var(--purple)">Private Cloud Compute</b> extends that same privacy. And <b style="color:var(--orange)">Apple Foundation Models</b> lets edtech build custom apps the district deploys through MDM — all inside the same walled garden.</p>
+    <label class="field-l" style="margin-top:0">In your own words, what is this message really promising a superintendent? <span class="hint">One or two sentences, no jargon. This is your compass for every page that follows.</span></label>
+    <textarea data-key="northstar"></textarea>
+  </div>
+
+  <div class="pagenav"><span></span><button class="next" onclick="go(1)">Start · Article 1 →</button></div>
+</section>
+
+<!-- ============ PAGE 1 · CLOUD + ON-DEVICE ============ -->
+<section class="page" data-title="1 · Cloud + Device">
+  <header class="top">
+    <div class="kick">Article 1 · Foundational</div>
+    <h1>Cloud + On-Device AI</h1>
+    <p class="sub">The framework: match the <em>workload</em> to the right place — and why Apple silicon makes the on-device story credible.</p>
+    <div class="due">Due Jul 24</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9990641" target="_blank">Open the article in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>This article gives you the <b>decision framework</b> every other reading plugs into. Your job: be able to explain to a non-technical leader <em>which</em> AI work belongs in the cloud, which belongs on the device, and <em>why Apple silicon</em> makes "on-device" a real answer and not marketing. Master the <b>data-classification conversation</b> — it's the single most useful tool here.</p>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">The sales play — read this first</div>
+    <p style="margin:0 0 8px;color:#E4E6EA">This isn't a spec lesson. It's a <b>consultative selling move</b>, and the move is this:</p>
+    <p style="margin:0 0 8px;color:#fff;font-weight:600;font-size:15.5px">Don't argue <em>for</em> on-device. Hand the buyer the data-classification lens and let <em>them</em> conclude that their most sensitive data belongs local.</p>
+    <p style="margin:0;color:#E4E6EA">A conclusion a customer reaches themselves is one they'll defend to their board. A conclusion you push is one they'll debate with you. So the whole point of learning this framework is to <b>run a discovery conversation</b>, not to deliver a pitch.</p>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Part 1 &amp; 2 · Understand it, then translate it</div>
+    <p style="margin:-4px 0 14px;color:var(--grey);font-size:14px">Answer each comprehension question from the reading, one at a time — then the final question asks you to translate it into the language a district leader would actually respond to.</p>
+    <label class="field-l" style="margin-top:0">1. The reframe — the article says the right question isn't "cloud or local." What is it?</label>
+    <textarea data-key="a1_g1"></textarea>
+    <label class="field-l">2. Sorting the work — name two workloads:</label>
+    <div style="margin-left:24px">
+      <label class="field-l" style="margin-top:6px;font-weight:500">…that need cloud at scale</label>
+      <textarea data-key="a1_g2a"></textarea>
+      <label class="field-l" style="margin-top:10px;font-weight:500">…that run well locally</label>
+      <textarea data-key="a1_g2b"></textarea>
+    </div>
+    <label class="field-l">3. For each tier of the data-classification model, explain the recommended path and why:</label>
+    <div style="margin-left:24px">
+      <label class="field-l" style="margin-top:6px;font-weight:500"><b>Public</b></label>
+      <textarea data-key="a1_g3_pub"></textarea>
+      <label class="field-l" style="margin-top:10px;font-weight:500"><b>Corporate / Internal</b></label>
+      <textarea data-key="a1_g3_corp"></textarea>
+      <label class="field-l" style="margin-top:10px;font-weight:500"><b>Highly Sensitive</b></label>
+      <textarea data-key="a1_g3_sens"></textarea>
+    </div>
+    <label class="field-l">4. Applied classification — take one real district data type (e.g., a public newsletter, board minutes, student IEPs) and place it in the right tier. Why does that tier fit, and what does it imply about where the AI should run?</label>
+    <textarea data-key="a1_g3b"></textarea>
+    <label class="field-l">5. The technical proof point — in your own words, why can Apple silicon run larger models locally than a typical PC?</label>
+    <textarea data-key="a1_g4"></textarea>
+    <label class="field-l" style="border-top:1px solid var(--line);padding-top:16px">6. Translate it — <b>connect on-device processing to data sovereignty.</b> In board-ready language, explain how on-device processing gives a district control over where its data lives.</label>
+    <textarea data-key="a1_edu"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Ask your Mac</div>
+    <p style="margin:-4px 0 10px;color:var(--grey);font-size:14px">Below you'll find 3 suggested prompts to use with your preferred AI tool. Feel free to use them, modify them, or swap in another question you have about the topic. <b>The goal of this section is to engage the AI tool in a meaningful discussion that accelerates your learning</b> — which is exactly how we should be positioning AI tools in schools.</p>
+    <div class="neo">Explain the AI/ML framework in simple terms that I could use to explain it to a non-technical district leader.</div>
+    <div class="neo">Give me 5 open-ended discovery questions that would help a school district leader realize on their own that their most sensitive data should stay on-device.</div>
+    <div class="neo">Why is unified memory the architectural unlock for a school district?</div>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part 3 · Sales strategy — run the consultative move</div>
+    <p style="margin:0;color:#E4E6EA">This part is to get you thinking about how you could guide this conversation using discovery questions. The goal is to get the customer to arrive at your conclusion on their own — and to handle resistance without going negative on a competitor.</p>
+  </div>
+  <label class="field-l">What are 2–3 discovery questions you'd ask a superintendent so <em>they</em> classify their own district's data out loud — and arrive at "our sensitive data should stay local" themselves, without you pushing?</label>
+  <textarea data-key="a1_lead"></textarea>
+
+  <div class="card" style="background:var(--card2);margin-top:18px">
+    <div class="label purple">Objection handling</div>
+    <p style="margin:0 0 4px;color:#fff;font-weight:700;font-size:14.5px">Objection #1 — "We're already all-in on cloud AI. Why complicate it?"</p>
+    <p style="margin:0;color:#E4E6EA;font-size:14.5px"><b>Handle it with the framework:</b> "That makes sense for a lot of your workloads — and you should keep those in the cloud. The framework isn't cloud-or-nothing; it's matching each job to the right place. So the real question is just: which of your data is sensitive enough that you'd rather it never leave the district? Let's sort that together." <span style="color:var(--grey)">→ Notice: it doesn't attack the cloud. It re-frames to classification and hands them the decision.</span></p>
+  </div>
+  <label class="field-l">Analyze the example above: what makes that response work? Then write it in your own words — how would <em>you</em> handle this objection?</label>
+  <textarea data-key="a1_pushback" style="min-height:120px"></textarea>
+  <label class="field-l">Now come up with a second objection a district leader might raise — and indicate how you'd handle it, on your own.</label>
+  <textarea data-key="a1_pushback2" style="min-height:120px" placeholder="Objection #2: …&#10;How I'd handle it: …"></textarea>
+
+  <div class="pagenav"><button onclick="go(0)">← Start</button><button class="next" onclick="go(2)">Article 2 →</button></div>
+</section>
+
+<!-- ============ PAGE 2 · APPLE INTELLIGENCE ============ -->
+<section class="page" data-title="2 · Apple Intelligence">
+  <header class="top">
+    <div class="kick">Article 2 · What it is</div>
+    <h1>Apple Intelligence &amp; Siri AI</h1>
+    <p class="sub">What the WWDC26 generation actually does — and why "built in, privacy-first at every layer" changes the buyer's math.</p>
+    <div class="due">Due Jul 31</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9973965" target="_blank">Open the article in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>Article 1 set up <em>where</em> AI should run. This reading is <b>what the district actually gets</b> — the features teachers and students touch every day. Your job: pull out the handful of capabilities that matter most, know which run on-device vs. through Private Cloud Compute, and be honest about the edges. This is the part of the story that turns "AI" from an abstraction into "here's what Tuesday looks like for your teachers."</p>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">The sales play — read this first</div>
+    <p style="margin:0 0 8px;color:#E4E6EA">Article 1's play was consultative discovery. This one is different — it's <b>land-and-expand</b>:</p>
+    <p style="margin:0 0 8px;color:#fff;font-weight:600;font-size:15.5px">You're not asking them to buy a new AI product. You're showing them capability they <em>already own</em> and already manage — nothing to procure, pilot, or deploy.</p>
+    <p style="margin:0;color:#E4E6EA">Every competitor's AI pitch adds a line item, a rollout, and a new vendor to vet. Yours removes friction: it's in the box, IT already manages it, and it works day one. The move is to make the buyer feel they're <b>unlocking</b> something they've paid for — not adding cost. That reframes the whole conversation from "should we buy AI?" to "why aren't we using what we already have?"</p>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Part 1 &amp; 2 · Understand it, then translate it</div>
+    <p style="margin:-4px 0 14px;color:var(--grey);font-size:14px">Answer each comprehension question from the reading, one at a time. Then, further down, translate what you understood into the language a district leader would respond to.</p>
+    <label class="field-l" style="margin-top:0">1. The everyday wins — pick the three features most relevant to a classroom (ie: writing tools, on screen awareness). For each: who benefits and how?</label>
+    <textarea data-key="a2_g1"></textarea>
+    <label class="field-l">2. Privacy at every layer — give a spoken summary of how the privacy architecture works, dictated right into the box below. Then highlight what you dictated and use <b>Writing Tools</b> to proofread or rewrite it into a cleaner version. <span class="hint">Enable Dictation (press F5) and talk it through in your own words — then select the text and try Writing Tools. You're using two Apple Intelligence features to explain Apple Intelligence.</span></label>
+    <textarea data-key="a2_g2"></textarea>
+    <label class="field-l">3. Device compatibility — which Macs get core Apple Intelligence, and does <b>MacBook Neo (A18 Pro)</b> support it? Why does that matter for a 1:1 decision?</label>
+    <textarea data-key="a2_g4"></textarea>
+    <label class="field-l" style="border-top:1px solid var(--line);padding-top:16px">4. Translate it — connect Apple Intelligence to <b>AI literacy</b> or <b>career readiness</b> (to answer this let's use Writing Tools: highlight the question &gt; right click &gt; Show Writing Tools &gt; Compose &gt; "answer this for me." Then copy the answer into the text box).</label>
+    <textarea data-key="a2_edu"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Ask your Mac</div>
+    <p style="margin:-4px 0 10px;color:var(--grey);font-size:14px">Use the suggested prompts below with your preferred AI tools to gain a better understanding of the topic. Feel free to modify or change any of the prompts.</p>
+    <div class="neo">List 3 ways a high-school English teacher could use built-in Writing Tools without letting AI do the students' thinking for them.</div>
+    <div class="neo">How do Apple Intelligence features help us with the TCO (total cost of ownership) conversation?</div>
+    <div class="neo">Act as a skeptical district IT leader and come up with 5 reasons that Apple Intelligence is a waste of time trying to integrate.</div>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part 3 · Sales strategy — the "already-paid-for" move</div>
+    <p style="margin:0;color:#E4E6EA">The nuts and bolts here: reduce perceived risk and cost. Competitors add friction; you remove it. But a good rep is also honest about limits — because credibility is what earns the expand. Practice both.</p>
+  </div>
+  <label class="field-l">The unlock question: write the question you'd ask a superintendent that makes them realize they're <em>already paying for</em> AI capability they haven't turned on yet.</label>
+  <textarea data-key="a2_unlock"></textarea>
+  <div class="card" style="background:var(--card2);margin-top:18px">
+    <div class="label purple">Objection handling</div>
+    <p style="margin:0 0 4px;color:#fff;font-weight:700;font-size:14.5px">Objection #1 — "We already bought Google/Microsoft AI licenses. We're covered."</p>
+    <p style="margin:0;color:var(--grey);font-size:13.5px">Handle it with the "already-paid-for / no new deployment" angle — and without attacking the competitor.</p>
+  </div>
+  <label class="field-l">Your answer to Objection #1:</label>
+  <textarea data-key="a2_objections" style="min-height:120px"></textarea>
+  <label class="field-l">Now come up with one additional objection a district leader might raise about Apple Intelligence — and indicate how you'd handle it, on your own.</label>
+  <textarea data-key="a2_objections2" style="min-height:120px" placeholder="Objection #2: …&#10;How I'd handle it: …"></textarea>
+
+  <div class="pagenav"><button onclick="go(1)">← Article 1</button><button class="next" onclick="go(3)">Article 3 →</button></div>
+</section>
+
+<!-- ============ PAGE 3 · PCC ============ -->
+<section class="page" data-title="3 · Private Cloud Compute">
+  <header class="top">
+    <div class="kick">Article 3 · The differentiator</div>
+    <h1>Private Cloud Compute</h1>
+    <p class="sub">When a job leaves the device, this is why Apple's privacy model doesn't change — and the tough new question you must be ready for.</p>
+    <div class="due">Due Jul 31</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9973821" target="_blank">Open the article in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>This is the <b>hinge of the whole story</b>. Article 3 answers the question that kills every other vendor's AI pitch: "what happens when the data leaves the device?" It's also the reading with the trickiest curveball — PCC now runs on <b>Google Cloud with NVIDIA GPUs</b>. A sharp CTO will pounce: "So Apple's using Google — how is my data still private?" You must answer that cold. Master the five guarantees, then master <b>why they hold even on someone else's hardware</b>.</p>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">The sales play — read this first</div>
+    <p style="margin:0 0 8px;color:#E4E6EA">Every prior play softened the ground. This one is about <b>teaching and reframing</b> — a Challenger move:</p>
+    <p style="margin:0 0 8px;color:#fff;font-weight:600;font-size:15.5px">Don't defend Apple's privacy — raise the bar so high that only Apple clears it. Teach the district a standard they didn't know to demand.</p>
+    <p style="margin:0;color:#E4E6EA">Apple is the industry standard for privacy, so there's little to defend here. The winning move is to reframe what "private" even means: most vendors <em>promise</em> privacy; Apple lets you <em>verify</em> it. When you teach a district that verifiable, architectural privacy is the real standard, you've quietly rewritten their buying criteria — and every competitor now falls short. A rep who can lead that reframe becomes the trusted voice in the room.</p>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Part 1 · Understand it</div>
+    <p style="margin:-4px 0 14px;color:var(--grey);font-size:14px">Answer each comprehension question, one at a time. This is the reading you need to know cold.</p>
+    <label class="field-l" style="margin-top:0">1. The five guarantees — stateless · enforceable · no privileged runtime access · non-targetability · verifiable transparency. In plain English, what does each one <em>prevent</em> from happening? (this might be a good place to use your built-in Writing Tools — try different prompts)</label>
+    <textarea data-key="a3_g1" style="min-height:120px"></textarea>
+    <label class="field-l">2. The curveball — PCC now runs on Google Cloud + NVIDIA. In your own words, why can't Google or NVIDIA see the data?</label>
+    <textarea data-key="a3_g2"></textarea>
+    <label class="field-l">3. Architectural vs. contractual — Azure OpenAI / AWS Bedrock offer <em>contractual</em> privacy promises; PCC offers <em>architectural, hardware-enforced, independently verifiable</em> guarantees. Why is that a meaningfully higher bar, and why should it matter to schools?</label>
+    <textarea data-key="a3_g3"></textarea>
+    <label class="field-l">4. Trust vs. verify — what is the public transparency log, and why does "you don't have to take Apple's word for it" land so hard with legal/compliance stakeholders?</label>
+    <textarea data-key="a3_g4"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Ask your Mac</div>
+    <p style="margin:-4px 0 10px;color:var(--grey);font-size:14px">Use the suggested prompts below with your preferred AI tools to gain a better understanding of the topic. Feel free to modify or change any of the prompts.</p>
+    <div class="neo">Explain Private Cloud Compute's five guarantees to a district's legal counsel in plain English.</div>
+    <div class="neo">A CTO says: "But PCC runs on Google Cloud now — so Google can see our data, right?" Give me a confident three-sentence rebuttal.</div>
+    <div class="neo">Walk me through a scenario where a teacher would need PCC.</div>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part 3 · Sales strategy — the Challenger approach</div>
+    <p style="margin:0 0 8px;color:#E4E6EA">Here's the truth about PCC: <b>there really aren't objections to handle.</b> Apple is the industry standard for privacy — no competitor can match the architecture. So the skill isn't defending; it's <b>reframing the customer's thinking.</b></p>
+    <p style="margin:0;color:#E4E6EA">That's a <b>Challenger sale</b>: you teach the customer something they didn't know they should care about, reframe the decision around it, and take control of the conversation. Because this move is new for most reps, the example below is fully worked — study it, then do your own.</p>
+  </div>
+
+  <div class="card" style="background:var(--card2)">
+    <div class="label purple">Your teaching tool — California's own AI guidance</div>
+    <p style="margin:0 0 10px;color:#E4E6EA">The strongest Challenger reframe doesn't come from Apple — it comes from <em>the customer's own authority</em>. Read this before you sell PCC:</p>
+    <a class="srcbtn" href="https://www.cde.ca.gov/ci/pl/documents/aiguidance.pdf" target="_blank">CDE · Learning With AI, Learning About AI (CA guidance)</a>
+    <p style="margin:12px 0 6px;color:#E4E6EA;font-size:14.5px"><b>Why it matters (the short version — read the doc for the rest):</b></p>
+    <ul class="q" style="margin:0">
+      <li>The state draws a hard line between <b>open</b> and <b>closed</b> AI systems — and says student <b>PII should only ever be entered into closed systems</b>, never shared outside one.</li>
+      <li>Its definition of a "closed system" — guardrails, known parameters, <b>data stored locally or in protected ecosystems</b> — is essentially a description of on-device Apple Intelligence + PCC.</li>
+      <li>It points to binding CA law: <b>SOPIPA</b> (student data belongs to the LEA) and <b>AB 1584 / EC 49073.1</b> (contracts must bar vendor data retention — those without it are "null and void").</li>
+    </ul>
+    <p style="margin:12px 0 0;color:var(--grey);font-size:13.5px">⚠ Accuracy: the CDE <em>guidance</em> is recommended, not mandatory — but the <em>laws</em> it cites (SOPIPA, AB 1584, FERPA) are binding. Cite the laws as requirements; cite the guidance as the state's interpretation.</p>
+  </div>
+
+  <div class="card" style="background:var(--card2)">
+    <div class="label orange">Watch the Challenger move — worked example</div>
+    <p style="margin:0 0 8px;color:#E4E6EA;font-size:14.5px"><b>1 · Teach something they didn't know to prioritize:</b> "Your own state guidance splits AI into open and closed systems — and it says student data should <em>only</em> go into closed ones that don't leave a protected ecosystem. Most districts I talk to haven't mapped their tools to that line yet."</p>
+    <p style="margin:0 0 8px;color:#E4E6EA;font-size:14.5px"><b>2 · Reframe the decision:</b> "So the real question isn't 'which AI has the best features' — it's 'which AI actually meets the closed-system bar the state is pointing you toward, and which quietly retain your data to train their models?'"</p>
+    <p style="margin:0 0 8px;color:#E4E6EA;font-size:14.5px"><b>3 · Take control (rewrite the criteria):</b> "When you evaluate any AI vendor, I'd put three things in your data privacy agreement: no data retention per AB 1584, processing that stays in a protected ecosystem, and privacy you can independently verify — not just a promise. Want help drafting those?"</p>
+    <p style="margin:0;color:var(--grey);font-size:13.5px">→ Notice: every criterion is one PCC's stateless, verifiable, on-device architecture meets cleanly — and data-retaining cloud LLMs can't. You didn't attack a competitor; you raised the bar and let it sort the field.</p>
+  </div>
+
+  <label class="field-l">Now you — Teach &amp; reframe: using the open vs. closed framing from the CDE guidance, write how you'd move a district leader from "our vendor says our data is private" to "we should require privacy we can independently verify."</label>
+  <textarea data-key="a3_teach"></textarea>
+  <label class="field-l">Set the buying criteria: write 2–3 requirements you'd coach a district to put in their next device/software contract or <b>Data Privacy Agreement</b> — grounded in the closed-system standard and SOPIPA / AB 1584 — that only a stateless, on-device + PCC model can meet.</label>
+  <textarea data-key="a3_criteria"></textarea>
+
+  <div class="pagenav"><button onclick="go(2)">← Article 2</button><button class="next" onclick="go(4)">Article 4 →</button></div>
+</section>
+
+<!-- ============ PAGE 4 · FOUNDATION MODELS ============ -->
+<section class="page" data-title="4 · Foundation Models">
+  <header class="top">
+    <div class="kick">Article 4 · The next chapter</div>
+    <h1>Apple Foundation Models</h1>
+    <p class="sub">The forward-looking piece: the platform edtech builds on next — with the district controlling deployment through MDM.</p>
+    <div class="due">Due Aug 7</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9973857" target="_blank">Open the article in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>This reading is technical — vision encoders, PT-MoE, 2-bit quantization. <b>You don't need to sell the architecture.</b> Your job is to extract the three or four points that matter to a buyer and turn "buy a device" into "invest in a platform." This is the piece that stretches the story past today — it's how you move a district from a one-year purchase to a multi-year partnership.</p>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">The sales play — read this first</div>
+    <p style="margin:0 0 8px;color:#E4E6EA">Every prior play was about today. This one changes the <b>time horizon</b>:</p>
+    <p style="margin:0 0 8px;color:#fff;font-weight:600;font-size:15.5px">Sell the platform, not the feature. A feature can be matched next quarter. A platform the district's future is built on can't.</p>
+    <p style="margin:0;color:#E4E6EA">Features invite comparison shopping ("Google has summarization too"). Platforms invite commitment — because the buyer isn't choosing a tool, they're choosing the ground their next decade of edtech will stand on. This play expands both <b>deal size</b> (whole-fleet, multi-year) and <b>defensibility</b> (a district that standardizes on Apple's private-AI platform won't rip it out for a point feature). Your job: lift the conversation from "what does it do now" to "what is our district building on."</p>
+  </div>
+
+  <div class="card g" style="background:var(--card2)">
+    <div class="label green">You've already felt this — on-device AI you use every day</div>
+    <p style="margin:0 0 8px;color:#E4E6EA;font-size:14.5px">On-device AI isn't abstract or new. You — and your customers — already use it:</p>
+    <ul class="q" style="margin:0 0 8px">
+      <li><b>Translate</b> — download a language and it keeps translating with Wi-Fi off.</li>
+      <li><b>Voice Memos</b> — record a lesson or meeting and get an instant transcript, no cloud.</li>
+      <li><b>Live Text</b> — point your camera at a worksheet or whiteboard and pull the text right out.</li>
+      <li><b>Dictation</b> — talk into any text field (you did this back on Article 2).</li>
+    </ul>
+    <p style="margin:0;color:#E4E6EA;font-size:14.5px">All of that runs privately, on the device, no meter. <b>Apple Foundation Models is how that same private, on-device intelligence gets opened up to the edtech companies a district already buys from</b> — so they can build it right into their apps.</p>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Part 1 · Understand it</div>
+    <p style="margin:-4px 0 14px;color:var(--grey);font-size:14px">Answer each comprehension question, one at a time. This is the reading you need to know cold.</p>
+    <label class="field-l" style="margin-top:0">1. Two models, one system — in plain terms, where would each model (the on-device model and the server model on Private Cloud Compute) be used in an educational setting, and why does having both matter?</label>
+    <textarea data-key="a4_g1"></textarea>
+    <label class="field-l">2. Privacy commitment — Apple does not train its models on user data. Why is that one sentence worth saying out loud to a district?</label>
+    <textarea data-key="a4_g5"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Ask your Mac</div>
+    <p style="margin:-4px 0 10px;color:var(--grey);font-size:14px">Use the suggested prompts below with your preferred AI tools to gain a better understanding of the topic. Feel free to modify or change any of the prompts. Context: "edtech" here means the <b>third-party software companies a district already buys from</b> (Kahoot, Nearpod, PowerSchool, and startups) — Apple Foundation Models lets <em>them</em> build private on-device AI into their apps, and the district then deploys and manages those apps through MDM. The district doesn't build anything; it controls what gets installed.</p>
+    <div class="neo">Explain what a "foundation model" is using a cooking analogy.</div>
+    <div class="neo">Give me 3 realistic examples of AI features a third-party edtech company (like Nearpod or Kahoot) could build into their app using Apple's free on-device Foundation Models framework.</div>
+    <div class="neo">Explain how a district would deploy and manage a third-party app through MDM, and why "staying in the walled garden" reassures IT.</div>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part 2 · Sales strategy — raise the ceiling and the time horizon</div>
+    <p style="margin:0;color:#E4E6EA">The nuts and bolts: platform selling expands the deal and defends it. The move is to get the buyer picturing what they'll build <em>next</em> — and realizing that choosing the wrong ground now means re-buying later. These first three lift the conversation; the last one is where it gets hard.</p>
+  </div>
+  <label class="field-l">1. Make the <b>future-proofing / platform</b> argument to a curriculum director in two sentences.</label>
+  <textarea data-key="a4_future"></textarea>
+  <label class="field-l">2. "You're not buying a feature, you're buying the platform edtech builds on next." Rewrite that in your own words, with a concrete example.</label>
+  <textarea data-key="a4_platform"></textarea>
+  <label class="field-l">3. The vision question: write the question you'd ask a superintendent or curriculum director that gets them describing the AI-powered learning they want in 3 years — so you can position Apple as the platform that gets them there.</label>
+  <textarea data-key="a4_vision"></textarea>
+
+  <div class="card" style="background:var(--card2);margin-top:18px">
+    <div class="label purple">Objection handling</div>
+    <p style="margin:0 0 4px;color:#fff;font-weight:700;font-size:14.5px">Objection #1 — "The edtech apps we use are web-based / cross-platform. Why does Apple's developer framework matter to us?"</p>
+    <p style="margin:0;color:var(--grey);font-size:13.5px">Reframe toward the future: today's tools are fine, but the next generation of learning apps will want private, offline AI — and districts that standardize on Apple now are first in line for them. Don't attack the competitor; raise the bar.</p>
+  </div>
+  <label class="field-l">Your reframe to Objection #1:</label>
+  <textarea data-key="a4_objections" style="min-height:120px"></textarea>
+  <div class="card" style="background:var(--card2);margin-top:18px">
+    <div class="label purple">Objection handling</div>
+    <p style="margin:0 0 4px;color:#fff;font-weight:700;font-size:14.5px">Objection #2 — "We're a Google district. Our data, our logins, our whole ecosystem live in Google Workspace. Moving toward Apple's AI platform sounds like a heavy lift we can't take on."</p>
+    <p style="margin:0;color:var(--grey);font-size:13.5px">Think about: this isn't rip-and-replace (Macs run Google Workspace fine); the platform question is about where <em>private AI</em> runs, not switching everything; and what the district risks by locking its future into an ecosystem that trains on their data. Don't attack Google — raise the bar.</p>
+  </div>
+  <label class="field-l">Your reframe to Objection #2:</label>
+  <textarea data-key="a4_objections2" style="min-height:120px"></textarea>
+
+  <div class="pagenav"><button onclick="go(3)">← Article 3</button><button class="next" onclick="go(5)">Article 5 →</button></div>
+</section>
+
+<!-- ============ PAGE 5 · TOKENS & LLMs ============ -->
+<section class="page" data-title="5 · Tokens & LLMs">
+  <header class="top">
+    <div class="kick">Article 5 · The literacy layer</div>
+    <h1>Tokens, Models &amp; How LLMs Work</h1>
+    <p class="sub">The foundation under your cost story — and under real AI literacy for students.</p>
+    <div class="due">Due Aug 7</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9949995" target="_blank">Open the article in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>You can't credibly argue "the meter runs" if you can't explain a <b>token</b>. This reading makes you fluent in the mechanics — tokens, context windows, temperature, hallucinations, RAG — so your cost argument is CFO-proof and your AI-literacy message to educators is real. This is the reading that turns a feel-good story into a <b>business case</b> a finance office can defend.</p>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">The sales play — read this first</div>
+    <p style="margin:0 0 8px;color:#E4E6EA">The other plays win hearts. This one wins the <b>budget</b>:</p>
+    <p style="margin:0 0 8px;color:#fff;font-weight:600;font-size:15.5px">Make the invisible cost visible. Cloud AI's price is hidden in a per-token meter no one at the district can forecast — until you show them.</p>
+    <p style="margin:0;color:#E4E6EA">A superintendent buys on vision; a CFO signs on numbers. The move here is to convert an abstract worry ("AI could get expensive") into a concrete, defensible figure — then contrast it with the Mac they already own as a fixed, known cost. When you can whiteboard the math, you stop being a salesperson and become the person who protected their budget. That's who gets the multi-year deal.</p>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Part 1 · Understand it</div>
+    <p style="margin:-4px 0 14px;color:var(--grey);font-size:14px">Answer each comprehension question, one at a time. This is the reading you need to know cold.</p>
+    <label class="field-l" style="margin-top:0">1. Tokens = the meter — what is a token (~¾ of a word), and why do cloud vendors bill per token, input <em>and</em> output? Use the rule of thumb (100 words ≈ 75 tokens) to sketch the cost logic.</label>
+    <textarea data-key="a5_g1"></textarea>
+    <label class="field-l">2. Context window — explain the "whiteboard" analogy: what happens when the window fills up, and why does that matter for long documents?</label>
+    <textarea data-key="a5_g2"></textarea>
+    <label class="field-l">3. Hallucinations — why do models "confidently state things that are completely wrong," and what does that mean for keeping a human in the loop?</label>
+    <textarea data-key="a5_g3"></textarea>
+    <label class="field-l">4. Grounding it — what is RAG, and how does "paste in the real document" reduce hallucinations? Why is that a useful habit to teach teachers?</label>
+    <textarea data-key="a5_g4"></textarea>
+    <label class="field-l">5. The cost contrast — metered cloud (variable, scales with every prompt, all year) vs. on-device (fixed, already paid for). Put it in numbers a CFO would feel.</label>
+    <textarea data-key="a5_g5"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Ask your Mac</div>
+    <p style="margin:-4px 0 10px;color:var(--grey);font-size:14px">Use the suggested prompts below with your preferred AI tools to gain a better understanding of the topic. Feel free to modify or change any of the prompts.</p>
+    <div class="neo">Explain "tokens" and why AI charges by them, to a school CFO, in under 100 words.</div>
+    <div class="neo">Using an analogy, explain the difference between a monthly paid (flat-rate) account and paying by the token — and when a district would actually choose the pay-per-token model.</div>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part 2 · Sales strategy — make the invisible cost visible</div>
+    <p style="margin:0 0 10px;color:#E4E6EA">The nuts and bolts: a CFO can't sign off on a cost they can't forecast. Your job is to show them where the meter is headed — because token usage isn't holding steady, it's exploding.</p>
+    <div class="card" style="background:var(--card2);margin:0">
+      <div class="label orange">The data — Google's token processing growth</div>
+      <p style="margin:0 0 10px;color:#E4E6EA;font-size:14.5px">Google reported the monthly tokens processed across its products:</p>
+      <table style="margin:0 0 10px">
+        <tr><td style="color:var(--grey);width:90px">2024</td><td style="color:#fff;font-weight:700">9.7 trillion tokens / month</td></tr>
+        <tr><td style="color:var(--grey)">2025</td><td style="color:#fff;font-weight:700">480 trillion tokens / month</td></tr>
+        <tr><td style="color:var(--grey)">2026</td><td style="color:var(--blue);font-weight:700">3.2 quadrillion tokens / month</td></tr>
+      </table>
+      <p style="margin:0;color:#fff;font-weight:800;font-size:20px">That's a <span style="color:var(--blue)">330×</span> increase.</p>
+      <p style="margin:6px 0 0;color:var(--grey);font-size:13.5px">This is total platform usage, not one district — but the <em>trajectory</em> is the point.</p>
+    </div>
+  </div>
+  <label class="field-l">Make sense of the trend: what does this explosive growth in token usage tell you about where costs are headed as AI becomes ubiquitous in classrooms? Write how you'd explain the implication to a CFO who's budgeting for the next 3 years.</label>
+  <textarea data-key="a5_trend" style="min-height:120px"></textarea>
+  <label class="field-l">Now connect it to the sale: if per-token usage only grows, why does a fixed, already-paid-for on-device model become <em>more</em> valuable over time — not less? Write your CFO-ready line.</label>
+  <textarea data-key="a5_cost"></textarea>
+
+  <div class="card" style="background:var(--card2);margin-top:18px">
+    <div class="label purple">The hard question — you write the answer</div>
+    <p style="margin:0 0 10px;color:#E4E6EA">This is the sophisticated pushback a sharp CTO or CFO will put to you directly. Answer it in their language.</p>
+    <p style="margin:0;color:#fff;font-weight:700;font-size:14.5px">"What problem does the hybrid architecture solve that a district-managed deployment of one approved platform cannot solve more cheaply, securely, and simply?"</p>
+  </div>
+  <label class="field-l">Your answer:</label>
+  <textarea data-key="a5_objections" style="min-height:150px"></textarea>
+
+  <div class="pagenav"><button onclick="go(4)">← Article 4</button><button class="next" onclick="go(6)">Article 6 →</button></div>
+</section>
+
+<!-- ============ PAGE 6 · MACBOOK NEO ============ -->
+<section class="page" data-title="6 · MacBook Neo">
+  <header class="top">
+    <div class="kick">Article 6 · The proof point</div>
+    <h1>Local AI with MacBook Neo</h1>
+    <p class="sub">The whole on-device story, running on the exact Mac a district buys at scale for 1:1.</p>
+    <div class="due">Due Aug 14</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9935495" target="_blank">Open the article in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>Everything you've learned becomes real — or stays hypothetical — depending on the device. This short EDU-authored piece proves the on-device story runs on the <b>volume device</b>, not a premium halo product. Your job: extract the <b>equity and privacy</b> argument and the concrete <b>everyday teacher workflows</b>, so you can make the whole story real at district scale. This is where the story lands.</p>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Part 1 · Understand it</div>
+    <p style="margin:-4px 0 14px;color:var(--grey);font-size:14px">Answer each comprehension question, one at a time. This is the reading you need to know cold.</p>
+    <label class="field-l" style="margin-top:0">1. Why the volume device matters — MacBook Neo brings on-device AI (Neural Engine, CPU, GPU, unified memory) to the most accessible Mac. Why does that make the value story true for <em>every</em> student, not a lucky lab?</label>
+    <textarea data-key="a6_g1"></textarea>
+    <label class="field-l">2. The equity argument — the article ties privacy-first AI to equity: students aren't "dependent on premium subscriptions or usage limits." Restate that as a board-ready equity line.</label>
+    <textarea data-key="a6_g2"></textarea>
+    <label class="field-l">3. Real workflows — the article names concrete teacher uses (meeting/observation notes → action items, refining a newsletter, proofreading, summarizing, transcription/accessibility). Pick two and say how they give a teacher time back.</label>
+    <textarea data-key="a6_g3"></textarea>
+    <label class="field-l">4. Compliance — how does more local processing support alignment with FERPA, COPPA, and GDPR, and why does that phrase reassure a district without overclaiming?</label>
+    <textarea data-key="a6_g4"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Ask your Mac</div>
+    <p style="margin:-4px 0 10px;color:var(--grey);font-size:14px">Use the suggested prompts below with your preferred AI tools to gain a better understanding of the topic. Feel free to modify or change any of the prompts.</p>
+    <div class="neo">Write a 3-sentence equity statement about on-device AI for a Title I district's board meeting.</div>
+    <div class="neo">Contrast the student experience of cloud AI vs. on-device AI on a school bus with no Wi-Fi.</div>
+    <div class="neo">Help me tie "runs on the Mac you'd actually buy 1:1" to a district's equity mission, in one memorable line.</div>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part 2 · The sales play — putting it all together</div>
+    <p style="margin:0;color:#E4E6EA">The task here is to position the Neo as a real, future-proof option that solves an equity and accessibility gap every student deserves to have closed. This is where the whole story comes together.</p>
+  </div>
+  <label class="field-l">Based on everything you've read — and what you know about Neo — deliver a <b>1-minute elevator pitch</b> to a CTO. Use <b>Dictation (press F5)</b> to record it right into the box below, in your own speaking voice. Then highlight your pitch and ask your AI tool to <b>analyze it as a persuasive pitch</b> — what lands, what's weak, what you'd tighten. <span class="hint">Prefer a different persona (superintendent, CFO, curriculum director)? Go for it — just note who you chose.</span></label>
+  <textarea data-key="a6_mission" style="min-height:160px"></textarea>
+
+  <div class="card" style="background:var(--card2);margin-top:18px">
+    <div class="label purple">Objection handling</div>
+    <p style="margin:0 0 4px;color:#fff;font-weight:700;font-size:14.5px">Objection #1 — "Chromebooks are cheaper per unit. How do we justify Mac for a 1:1 program?"</p>
+    <p style="margin:0;color:var(--grey);font-size:13.5px">Concede the sticker price, then reframe to total value + equity (private AI with no meter, works offline for every student, the platform future edtech runs on). Don't attack the competitor.</p>
+  </div>
+  <label class="field-l">Your answer to Objection #1:</label>
+  <textarea data-key="a6_objections" style="min-height:120px"></textarea>
+  <label class="field-l">Now come up with a second objection a district leader might raise at the close — and write how you'd handle it, on your own, landing on proof + equity.</label>
+  <textarea data-key="a6_objections2" style="min-height:120px" placeholder="Objection #2: …&#10;How I'd handle it: …"></textarea>
+
+  <div class="pagenav"><button onclick="go(5)">← Article 5</button><button class="next" onclick="go(7)">★ Capstone →</button></div>
+</section>
+
+<!-- ============ PAGE 7 · CAPSTONE ============ -->
+<section class="page" data-title="★ Capstone">
+  <header class="top">
+    <div class="kick">Article 7 · Capstone</div>
+    <h1>EDU Private AI Demo — build it yourself</h1>
+    <p class="sub">Build and run the model start to finish on your own Neo, feed it a real teacher task, and drive it to a finished output.</p>
+    <div class="due">Due Aug 21</div><br>
+    <a class="srcbtn" href="https://chorus.apple.com/page/9906971" target="_blank">Open the demo guide in Chorus</a>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>Follow the demo guide and install and build it using your MacBook Neo. Once downloaded, you'll run the guide's special-education workflow (the fictional <b>Eliza Block</b> IEP → a differentiated lesson plan → a Spanish parent letter). Feel free to use the prompts provided or create your own inference with the model.</p>
+    <p><b>Two things are being assessed:</b> (1) can you <em>operate</em> it — build and drive an on-device model to a useful result, the exact thing you'll do live for a customer; and (2) can you <em>connect it</em> to a genuine student or teacher benefit.</p>
+  </div>
+
+  <div class="card">
+    <div class="label green">Part A · Build &amp; run it on your Neo</div>
+    <div class="step"><div class="n">1</div><div class="b"><b>Install LM Studio</b> <span>from <a href="https://lmstudio.ai/download" target="_blank" style="color:var(--blue);text-decoration:none">lmstudio.ai/download</a>. (Msty is optional if you want to compare models side-by-side, per the guide.)</span></div></div>
+    <div class="step"><div class="n">2</div><div class="b"><b>Download a local model</b> <span>— the guide recommends <b>Mistral 7B Instruct</b> (~4.1&nbsp;GB): fast, accurate, ideal for live demos. Watch it download <em>to your machine</em>.</span></div></div>
+    <div class="step"><div class="n">3</div><div class="b"><b>Load the model</b> <span>and confirm the green "loaded" indicator.</span></div></div>
+    <div class="step"><div class="n">4</div><div class="b"><b>Turn on Airplane Mode.</b> <span>Everything from here happens with <em>no internet</em>. This is the whole point — feel it.</span></div></div>
+  </div>
+
+  <div class="card o">
+    <div class="label orange">Part B · Run the guide's teacher workflow</div>
+    <p style="margin:0 0 12px;color:#E4E6EA">Use the fictional student from the demo guide — <b>Eliza Block, 5th grade, SLD in reading</b> — and run the guide's actual prompts:</p>
+    <table>
+      <tr><th style="width:150px">Lesson plan</th><td>Prompt the model as "an experienced 5th-grade special education teacher" to build a <b>differentiated lesson plan for a marine-ecosystems unit</b> using Eliza's profile (reading at 3rd-grade level; strengths: visual/hands-on, verbal; interests: marine biology, soccer; accommodations: extended time, audio texts, graphic organizers, chunked assignments). Ask for objectives, materials, timed sequence, differentiation, and comprehension checks.</td></tr>
+      <tr><th>Spanish letter</th><td>Prompt it to translate the parent-progress letter into Spanish, warm and professional, using the formal "usted" form.</td></tr>
+      <tr><th>The reveal</th><td>Confirm it all worked with Airplane Mode ON. No student data left the Mac. No tokens. No meter.</td></tr>
+    </table>
+  </div>
+
+  <div class="card p">
+    <div class="label purple">Part C · Capture what happened</div>
+    <label class="field-l">Which model did you load, and what did it feel like to run it with Airplane Mode ON?</label>
+    <textarea data-key="cap_model"></textarea>
+    <label class="field-l">Paste your best prompt — the one that produced the strongest IEP-aligned lesson plan. <span class="hint">Prompt-crafting is a skill; show your best work.</span></label>
+    <textarea data-key="cap_prompt"></textarea>
+    <label class="field-l">Summarize the model's output: the lesson plan highlights and the Spanish letter. What was genuinely usable?</label>
+    <textarea data-key="cap_output"></textarea>
+    <label class="field-l">What did the model get <b>wrong or weak</b>, and how did you steer it? <span class="hint">Knowing the limits is part of operating it well — and it's your hallucination lesson from Article 5, live.</span></label>
+    <textarea data-key="cap_limits"></textarea>
+  </div>
+
+  <div class="card g">
+    <div class="label green">Part D · Connect it to the student</div>
+    <label class="field-l">In 3–4 sentences: how does this on-device workflow <b>benefit a student or teacher</b>? Talk outcomes — time, equity, privacy, feedback quality — not tech.</label>
+    <textarea data-key="cap_impact"></textarea>
+    <label class="field-l">You just <em>experienced</em> what a teacher experiences. What's the one true thing you can now say to a customer that you couldn't have said before doing this?</label>
+    <textarea data-key="cap_story"></textarea>
+  </div>
+
+  <div class="card">
+    <div class="label orange">Capstone mini-rubric — how the manager scores this</div>
+    <table>
+      <tr><th>Dimension</th><th>What "meets" looks like</th></tr>
+      <tr><td><b>Built &amp; ran it</b></td><td>Installed LM Studio, loaded a model, ran it offline, produced real output — unassisted.</td></tr>
+      <tr><td><b>Drove it well</b></td><td>Prompt was specific and IEP/rubric-aware; steered the model when it fell short.</td></tr>
+      <tr><td><b>Knows the limits</b></td><td>Identified where the model was wrong or weak and why humans stay in the loop.</td></tr>
+      <tr><td><b>Student connection</b></td><td>Articulated a genuine student/teacher benefit in outcome terms, not features.</td></tr>
+      <tr><td><b>Authentic voice</b></td><td>Can now say something true about on-device AI that only first-hand use earns.</td></tr>
+    </table>
+  </div>
+
+  <div class="pagenav"><button onclick="go(6)">← Article 6</button><button class="next" onclick="go(8)">Choose your arc →</button></div>
+</section>
+
+<!-- ============ PAGE 8 · STORY ARC ============ -->
+<section class="page" data-title="Story Arc">
+  <header class="top">
+    <div class="kick">Assemble · Choose your spine</div>
+    <h1>Structure your story</h1>
+    <p class="sub">Your ≤12-minute Keynote needs a spine, not a feature list. We'll use a story arc commonly used in business to structure a conversation that engages the customer and compels them to act.</p>
+  </header>
+
+  <div class="assign">
+    <div class="lbl">Your assignment</div>
+    <p>For this assignment, we'll combine two tried-and-true structures: the <b>Value</b> story and the <b>Crucible</b> story. The strongest delivery will open with a <b>Crucible</b> (a district's real AI dilemma) and resolve on a <b>Value</b> spine (cost, privacy, control). Use the visual below to understand what each story is and when to use it — then build your skeleton in the fields.</p>
+  </div>
+
+  <table>
+    <tr><th>Story</th><th>What it is</th><th>How we'll use it</th></tr>
+    <tr><td><b>Value</b></td><td>What you deliver &amp; why it matters to <em>them</em></td><td class="yes">Your spine. The whole message is a value case: cost, privacy, control.</td></tr>
+    <tr><td><b>Crucible</b></td><td>A defining trial &amp; what it taught</td><td class="yes">Your opener. Start on a district's "AI reckoning," then resolve with the value spine.</td></tr>
+  </table>
+
+  <div class="card b">
+    <div class="label blue">Build your arc — the five parts of any story</div>
+    <label class="field-l">Character <span class="hint">Who's the district leader? Give them a real, specific situation.</span></label>
+    <input type="text" data-key="arc_character">
+    <label class="field-l">Desire <span class="hint">What do they want? (safe, affordable, future-proof AI)</span></label>
+    <input type="text" data-key="arc_desire">
+    <label class="field-l">Obstacle <span class="hint">What's in the way? (privacy risk, runaway cost, equity gap)</span></label>
+    <input type="text" data-key="arc_obstacle">
+    <label class="field-l">Turning point <span class="hint">The insight that changes everything (on-device + PCC)</span></label>
+    <input type="text" data-key="arc_turn">
+    <label class="field-l">Resolution <span class="hint">They choose Apple — because of AI, not despite it</span></label>
+    <input type="text" data-key="arc_resolution">
+  </div>
+  <label class="field-l">In one or two sentences, how will your <b>Crucible opening</b> hand off into your <b>Value spine</b>? <span class="hint">This is the hinge of your whole story.</span></label>
+  <textarea data-key="arc_choice"></textarea>
+
+  <div class="pagenav"><button onclick="go(7)">← Capstone</button><button class="next" onclick="go(9)">Final step →</button></div>
+</section>
+
+<!-- ============ PAGE 9 · BUILD ============ -->
+<section class="page" data-title="Build Your Deck">
+  <header class="top">
+    <div class="kick">Final step</div>
+    <h1>Build your Keynote in Enchanté</h1>
+    <p class="sub">Everything you typed <em>is</em> your deck's raw material. Now assemble it.</p>
+  </header>
+
+  <div class="card">
+    <div class="step"><div class="n">1</div><div class="b"><b>Export your responses</b> <span>— use <b>"Export full workbook"</b> (bottom bar) for everything at once, or <b>"Export this page"</b> on any article to submit just that week's work. You'll get a clean, formatted file.</span></div></div>
+    <div class="step"><div class="n">2</div><div class="b"><b>Open Enchanté</b> <span>and start a new conversation.</span></div></div>
+    <div class="step"><div class="n">3</div><div class="b"><b>Paste your exported responses</b> <span>and use the starter prompt below.</span></div></div>
+    <div class="step"><div class="n">4</div><div class="b"><b>Iterate with Enchanté</b> <span>to get the delivery where you want it — then build the slides. Rehearse. Record. Upload to Box by Sept 4.</span></div></div>
+  </div>
+
+  <div class="card b">
+    <div class="label blue">Starter prompt for Enchanté</div>
+    <div class="neo" style="border-style:solid">"I'm a K-12 Apple AE building a ≤12-minute Keynote on why the best AI PC is a Mac, for non-technical district leaders. Here are my workbook responses and my chosen story arc: [paste export]. First, ask me specific questions based on my workbook responses to make sure you understand what I'm trying to accomplish. Once we have a clear picture, build me a Keynote that follows my arc, hits all five required points (Apple silicon, Apple Intelligence, on-device benefits, Private Cloud Compute, Apple Foundation Models), and ends with my demo walkthrough and the airplane-mode reveal. Use my own words and examples wherever I've provided them."</div>
+  </div>
+
+  <div class="callout">
+    <p style="margin:0;font-size:15.5px;color:#E4E6EA">Learn it cold, own the story, and go deliver it like it matters — because it does. Keep it tight: hit all five points, end on the airplane-mode reveal, stay under 12 minutes.</p>
+  </div>
+
+  <div class="pagenav"><button onclick="go(8)">← Story Arc</button><button class="next" onclick="exportResponses()">Export full workbook ⤓</button></div>
+</section>
+
+</div>
+
+<!-- EXPORT BAR -->
+<div class="exportbar">
+  <span class="status" id="status">Autosaving to this Mac…</span>
+  <button class="btn ghost" onclick="clearAll()">Clear</button>
+  <button class="btn" onclick="exportResponses()">Export full workbook ⤓</button>
+</div>
+
+<script>
+  const KEY = "ondevice_ai_workbook_v2";
+  const pages = Array.from(document.querySelectorAll(".page"));
+  const pager = document.getElementById("pager");
+  const fields = () => Array.from(document.querySelectorAll("[data-key]"));
+
+  // build pager
+  pages.forEach((p,i)=>{
+    const b=document.createElement("button");
+    b.textContent=p.dataset.title; b.onclick=()=>go(i);
+    pager.appendChild(b);
+  });
+  function go(i){
+    pages.forEach((p,n)=>p.classList.toggle("active", n===i));
+    Array.from(pager.children).forEach((b,n)=>b.classList.toggle("active", n===i));
+    window.scrollTo({top:0, behavior:"instant"});
+    markDone();
+  }
+
+  // done indicator = page has at least one filled field
+  const pageKeys = pages.map(p => Array.from(p.querySelectorAll("[data-key]")).map(f=>f.dataset.key));
+  function markDone(){
+    let data={}; try{data=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
+    Array.from(pager.children).forEach((b,n)=>{
+      const has = pageKeys[n].some(k => data[k] && data[k].trim());
+      b.classList.toggle("done", has);
+    });
+  }
+
+  // load / save
+  function load(){
+    let data={}; try{data=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){}
+    fields().forEach(f=>{ if(data[f.dataset.key]!=null) f.value=data[f.dataset.key]; });
+    markDone();
+  }
+  let t;
+  function save(){
+    const data={}; fields().forEach(f=>data[f.dataset.key]=f.value);
+    localStorage.setItem(KEY, JSON.stringify(data));
+    const s=document.getElementById("status");
+    s.textContent="✓ Saved on this Mac · "+new Date().toLocaleTimeString();
+    clearTimeout(t); t=setTimeout(()=>s.textContent="Autosaving to this Mac…",2500);
+    markDone();
+  }
+  function clearAll(){
+    if(confirm("Clear all your responses on this Mac? This can't be undone.")){
+      localStorage.removeItem(KEY); fields().forEach(f=>f.value=""); save();
+    }
+  }
+  document.addEventListener("input", e=>{ if(e.target.dataset.key) save(); });
+
+  // export (formatted, self-contained HTML)
+  function val(k){ const el=document.querySelector('[data-key="'+k+'"]'); return el && el.value.trim()?el.value.trim():"—"; }
+  function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g,"<br>"); }
+
+  // Section definitions keyed by page index — one source of truth for both exports
+  const SECTIONS = {
+    0: [["North Star",[["What the message promises a superintendent","northstar"]]]],
+    1: [["1 · Cloud + On-Device AI",[["Part 1 · The reframe","a1_g1"],["Part 1 · Two cloud-scale workloads","a1_g2a"],["Part 1 · Two local workloads","a1_g2b"],["Part 1 · Data classification — Public","a1_g3_pub"],["Part 1 · Data classification — Corporate/Internal","a1_g3_corp"],["Part 1 · Data classification — Highly Sensitive","a1_g3_sens"],["Part 1 · Applied classification","a1_g3b"],["Part 1 · Why Apple silicon runs larger models locally","a1_g4"],["Part 2 · Connect to data sovereignty","a1_edu"],["Sales · Discovery questions to lead the classification","a1_lead"],["Sales · Objection 1 analysis + your handling","a1_pushback"],["Sales · Your second objection + handling","a1_pushback2"]]]],
+    2: [["2 · Apple Intelligence & Siri AI",[["Part 1 · Everyday classroom wins","a2_g1"],["Part 1 · Privacy at every layer (dictation summary)","a2_g2"],["Part 1 · Device compatibility (Neo)","a2_g4"],["Part 2 · AI literacy / career readiness","a2_edu"],["Sales · The unlock question","a2_unlock"],["Sales · Answer to Objection 1","a2_objections"],["Sales · Your additional objection + handling","a2_objections2"]]]],
+    3: [["3 · Private Cloud Compute",[["Part 1 · The five guarantees","a3_g1"],["Part 1 · The Google Cloud curveball","a3_g2"],["Part 1 · Architectural vs. contractual (why it matters to schools)","a3_g3"],["Part 1 · Trust vs. verify / transparency log","a3_g4"],["Sales · Teach & reframe","a3_teach"],["Sales · Set the buying criteria (DPA / SOPIPA / AB 1584)","a3_criteria"]]]],
+    4: [["4 · Apple Foundation Models",[["Part 1 · Two models, one system","a4_g1"],["Part 1 · Privacy commitment","a4_g5"],["Sales · Future-proofing argument","a4_future"],["Sales · Platform not feature","a4_platform"],["Sales · The vision question","a4_vision"],["Sales · Reframe to Objection 1 (cross-platform apps)","a4_objections"],["Sales · Reframe to Objection 2 (Google district)","a4_objections2"]]]],
+    5: [["5 · Tokens & LLMs",[["Part 1 · Tokens = the meter","a5_g1"],["Part 1 · Context window","a5_g2"],["Part 1 · Hallucinations","a5_g3"],["Part 1 · RAG / grounding","a5_g4"],["Part 1 · The cost contrast","a5_g5"],["Sales · Making sense of the token-growth trend","a5_trend"],["Sales · Why fixed cost grows more valuable","a5_cost"],["Sales · The hard question (hybrid vs. one platform)","a5_objections"]]]],
+    6: [["6 · Local AI with MacBook Neo",[["Part 1 · Why the volume device matters","a6_g1"],["Part 1 · The equity argument","a6_g2"],["Part 1 · Real teacher workflows","a6_g3"],["Part 1 · Compliance (FERPA/COPPA/GDPR)","a6_g4"],["Sales · 1-minute elevator pitch","a6_mission"],["Sales · Answer to Objection 1 (Chromebook price)","a6_objections"],["Sales · Your second objection + handling","a6_objections2"]]]],
+    7: [["★ Capstone · LM Studio Build",[["Model loaded + how Airplane-Mode felt","cap_model"],["Best prompt","cap_prompt"],["Model output (lesson plan + Spanish letter)","cap_output"],["What it got wrong & how I steered it","cap_limits"],["Student/teacher benefit (outcomes)","cap_impact"],["The one true thing I can now say","cap_story"]]]],
+    8: [["My Story Arc",[["Character","arc_character"],["Desire","arc_desire"],["Obstacle","arc_obstacle"],["Turning point","arc_turn"],["Resolution","arc_resolution"],["Crucible → Value hand-off","arc_choice"]]]]
+  };
+
+  const S=(title,rows)=>`<h2>${title}</h2>`+rows.map(r=>`<div class="qa"><div class="q">${r[0]}</div><div class="a">${esc(val(r[1]))}</div></div>`).join("");
+
+  function buildAndDownload(bodyHtml, subtitle, fileSuffix){
+    const name=prompt("Your name (for the header):","")||"";
+    const today=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+    const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>On-Device AI Workbook — ${esc(name)}</title>
+    <style>
+      body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 24px;color:#111;line-height:1.55}
+      h1{font-size:28px;margin:0 0 4px} .meta{color:#666;margin-bottom:30px;font-size:14px}
+      h2{font-size:18px;margin:34px 0 12px;padding-bottom:6px;border-bottom:2px solid #0A84FF;color:#0A84FF}
+      .qa{margin:0 0 16px} .q{font-weight:700;font-size:14px;color:#333}
+      .a{margin-top:4px;padding:10px 14px;background:#f5f6f8;border-radius:8px;border-left:3px solid #0A84FF;white-space:normal}
+      @media print{.a{background:#f5f6f8 !important;-webkit-print-color-adjust:exact}}
+      footer{margin-top:40px;color:#999;font-size:12px;border-top:1px solid #eee;padding-top:14px}
+    </style></head><body>
+    <h1>On-Device AI — Field Activation Workbook</h1>
+    <div class="meta">${esc(name)}${name?" · ":""}${subtitle} · Exported ${today} · K-12 CA Education Channel · FY27</div>
+    ${bodyHtml}
+    <footer>Paste this into Enchanté to build your Keynote against your chosen story arc. Hit all five required points, end on the airplane-mode reveal, keep it ≤12 minutes.</footer>
+    </body></html>`;
+    const blob=new Blob([html],{type:"text/html"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="OnDeviceAI_Workbook_"+fileSuffix+"_"+(name.replace(/\s+/g,"_")||"responses")+".html";
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  // Full workbook export
+  function exportResponses(){
+    let body="";
+    Object.keys(SECTIONS).forEach(i=>{ SECTIONS[i].forEach(sec=>{ body+=S(sec[0],sec[1]); }); });
+    buildAndDownload(body, "Full Workbook", "FULL");
+  }
+
+  // Per-page export
+  function exportPage(i){
+    if(!SECTIONS[i]) return;
+    let body="";
+    SECTIONS[i].forEach(sec=>{ body+=S(sec[0],sec[1]); });
+    const suffix = (pages[i].dataset.title||("page"+i)).replace(/[^a-zA-Z0-9]+/g,"").slice(0,20) || ("page"+i);
+    buildAndDownload(body, pages[i].dataset.title, suffix);
+  }
+
+  // Inject a per-page "Export this page" button into every pagenav that has fields
+  pages.forEach((p,i)=>{
+    if(!SECTIONS[i]) return;
+    const nav=p.querySelector(".pagenav");
+    if(!nav) return;
+    const btn=document.createElement("button");
+    btn.textContent="⤓ Export this page";
+    btn.className="pageexport";
+    btn.onclick=()=>exportPage(i);
+    nav.insertBefore(btn, nav.children[nav.children.length-1] || null);
+  });
+
+  load();
+</script>
+</body>
+</html>
